@@ -1,0 +1,48 @@
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+# APPEND
+
+### Syntax
+```
+APPEND key value
+```
+
+### Module
+<span className="acl-category">string</span>
+
+### Categories 
+<span className="acl-category">write</span>
+<span className="acl-category">fast</span>
+<span className="acl-category">string</span>
+
+### Description 
+Appends a value to the end of a string. If the doesn't exist, it creates the key with the value (acts as a SET).
+Returns the length of the string after the append operation.
+
+### Examples
+
+<Tabs
+  defaultValue="go"
+  values={[
+    { label: 'Go (Embedded)', value: 'go', },
+    { label: 'CLI', value: 'cli', },
+  ]}
+>
+  <TabItem value="go">
+    Append a value to the end of a string:
+    ```go
+    db, err := sugardb.NewSugarDB()
+    if err != nil {
+      log.Fatal(err)
+    }
+    len, err := db.Append("key", "value")
+    ```
+  </TabItem>
+  <TabItem value="cli">
+    Append a value to the end of a string:
+    ```
+    > APPEND "key" "value"
+    ```
+  </TabItem>
+</Tabs>  

@@ -1,0 +1,66 @@
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+# SUBSCRIBE
+
+### Syntax
+```
+SUBSCRIBE channel [channel ...]
+```
+
+### Module
+<span className="acl-category">pubsub</span>
+
+### Categories 
+<span className="acl-category">pubsub</span>
+<span className="acl-category">connection</span>
+<span className="acl-category">slow</span>
+
+### Description 
+Subscribe to one or more channels.
+
+### Examples
+
+<Tabs
+  defaultValue="go"
+  values={[
+    { label: 'Go (Embedded)', value: 'go', },
+    { label: 'CLI', value: 'cli', },
+  ]}
+>
+  <TabItem value="go">
+    The Subscribe method returns a MessageReader type which implements the `io.Reader` interface.
+    When subscribing to an'N' number of channels, the first N messages will be
+    the subscription confimations.
+    
+    The message read is a series of bytes resulting from JSON marshalling an array. You will need to
+    unmarshal it back into a string array in order to read it. Here's the anatomy of a pubsub message: 
+    event type at index 0 (e.g. subscribe, message), channel name at index 1,
+    message/subscription index at index 2.
+    
+    ```go
+    db, err := sugardb.NewSugarDB()
+    if err != nil {
+      log.Fatal(err)
+    }
+
+    // Subscribe to multiple channel patterns, returs MessageReader.
+    msgReader := db.Subscribe("subscribe_tag_1", "channel1", "channel2")
+    
+    // Read message into pre-defined buffer.
+    msg := make([]byte, 1024)
+    _, err := msgReader.Read(msg)
+    
+    // Trim all null bytes at the end of the message before unmarshalling.
+    var message []string
+    if err = json.Unmarshal(bytes.TrimRight(p, "\x00"), &message); err != nil {
+      log.Fatalf("json unmarshal error: %+v", err)
+    }
+    ```
+  </TabItem>
+  <TabItem value="cli">
+    ```
+    > SUBSCRIBE channel1 channel2
+    ```
+  </TabItem>
+</Tabs>

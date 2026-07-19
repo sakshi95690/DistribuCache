@@ -1,0 +1,126 @@
+---
+title: Shared Object Files
+toc_min_heading_level: 2
+toc_max_heading_level: 4
+---
+
+import LoadModuleDocs from "@site/src/components/load_module"
+
+# Shared Object Files
+
+SugarDB allows you to extend its list of commands using shared object files. You can write Go scripts that are compiled in plugin mode to achieve this.
+
+## Creating a Module
+
+To demonstrate the creation of a new module, we will create a plugin that adds a command with the keyword `Module.Set`. The command will have the format `Module.Set key <int>`. It's parameters will be a key to write to and an integer value.
+
+Below is an example of the Go plugin script:
+
+```go
+package main
+
+import (
+  "context"
+  "fmt"
+  "strconv"
+  "strings"
+)
+
+// The command keyword.
+var Command string = "Module.Set"
+
+// The list of categories this command belongs to.
+// You can use built-in categories or your own custom categories.
+var Categories []string = []string{"write", "fast"}
+
+// The command's description.
+var Description string = `(Module.Set key value)
+This module stores the given value at the specified key. The value must be an integer`
+
+// Whether the command should be synced across all nodes in a raft cluster.
+// This is ignores in standalone mode.
+var Sync bool = true
+
+// The key extraction function.
+func KeyExtractionFunc(
+  cmd []string,   // The command slice (e.g []string{"Module.Set", "key1", "10"}).
+  args ...string, // Args passed from module loading.
+) (
+  // Slice of keys the command handler will read from, extracted from the command slice.
+  readKeys []string,
+  // Slice of keys the command handler will write to, extracted from the command slice.
+  writeKeys []string,
+  // Error from key extraction handler.
+  err error,
+) {
+  if len(cmd) != 3 {
+    return nil, nil, fmt.Errorf("wrong no of args for %s command", strings.ToLower(Command))
+  }
+  return []string{}, cmd[1:2], nil
+}
+
+// The command's handler function.
+func HandlerFunc(
+  // Context passed from the SugarDB instance.
+  ctx context.Context,
+  // The command slice (e.g []string{"Module.Set", "key1", "10"}).
+  command []string,
+  // keysExist checks whether the keys exist in the store.
+  // Returns a map with each key pointing to a corresponding boolean value
+  // that states if the key exists.
+  keysExist func(ctx context.Context, keys []string) map[string]bool,
+  // getValues retrieves the values from the provided keys from the store.
+  // Returns a map with each key pointing to the corresponding value.
+  // If a key does not exist, its value will be nil.
+  getValues func(ctx context.Context, keys []string) map[string]interface{},
+  // setValues sets the values for each key in the store with the corresponding
+  // value. If the value exists in the store, it is overwritten. If it does
+  // not exist, it is created with the new value.
+  setValues func(ctx context.Context, entries map[string]interface{}) error,
+  // The arguments passed when the command is loaded.
+  args ...string,
+) (
+  []byte, // Byte slice containing raw RESP response.
+  error,
+) {
+
+  _, writeKeys, err := KeyExtractionFunc(command, args...)
+  if err != nil {
+    return nil, err
+  }
+  key := writeKeys[0]
+
+  value, err := strconv.ParseInt(command[2], 10, 64)
+  if err != nil {
+    return nil, err
+  }
+
+  err = setValues(ctx, map[string]interface{}{key: value})
+  if err != nil {
+    return nil, err
+  }
+
+  return []byte("+OK\r\n"), nil
+}
+```
+
+### Compiling Module File
+
+Compiling plugins can be quite tricky due to Golang's plugin system. Make sure that the environment variables you set when compiling the module match the ones used when compiling SugarDB.
+
+If you're using the official docker images, you can reference the <a target="_blank" href="https://github.com/EchoVault/SugarDB/blob/main/Dockerfile.dev">`Dockerfile.dev`</a> amd <a target="_blank" href="https://github.com/EchoVault/SugarDB/blob/main/Dockerfile.prod">`Dockerfile.prod`</a> files for reference on which flags you should use.
+
+If you're building SugarDB from source, make sure the environment variables for the plugin and SugarDB compilation match.
+
+Pass the -buildmode=plugin flag when compiling the plugin and the -o flag to specify a .so output file. Here's an example of a command to compile a plugin for the dev alpine docker image:
+
+```
+CGO_ENABLED=1 CC=gcc GOOS=linux GOARCH=amd64 go build -buildmode=plugin -o module_set.so module_set.go
+```
+
+## Loading Modules
+<LoadModuleDocs module="go" />
+
+## Important considerations
+
+When loading external plugins to SugarDB in cluster mode, make sure to load the modules in all of the cluster's nodes. Otherwise, replication will fail as some nodes will not be able to handle the module's commands during replication.
